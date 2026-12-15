@@ -166,7 +166,7 @@ void ARealmHUD::DrawHUD()
     {
         Frame(Wpx - 282*S, 27*S, 258*S, 76*S, Etching);
         Label(Nearby->Name, Wpx - 153*S, 50*S, 20*S, Ivory);
-        Label(FString::Printf(TEXT("%d m away"), FMath::RoundToInt(Range)), Wpx - 153*S, 79*S, 16*S, Brass);
+        Label(FString::Printf(TEXT("%d m away"), FMath::RoundToInt32(Range)), Wpx - 153*S, 79*S, 16*S, Brass);
     }
     const int32 Shrine = Explorer->NearbyShrine();
     DrawRect(Ivory, Mid - 1.5f*S, Hpx*0.5f - 1.5f*S, 3*S, 3*S);
@@ -238,7 +238,7 @@ void ARealmHUD::DrawBearing(const ARealmExplorer& Explorer, const ARealmWorld& I
         const float Offset = FMath::FindDeltaAngleDegrees(Yaw, Heading);
         const float X = Mid + FMath::Clamp(Offset, -47.0f, 47.0f) * Span / 47;
         Diamond(X, 53*S, 9*S, Brass, 3*S);
-        const FString Target = FString::Printf(TEXT("%s    /    %d m"), *Place.Town, FMath::RoundToInt(Delta.Size2D()/100.0));
+        const FString Target = FString::Printf(TEXT("%s    /    %d m"), *Place.Town, FMath::RoundToInt32(Delta.Size2D()/100.0));
         Label(Target, Mid, 80*S, 19*S, Brass);
     }
 }

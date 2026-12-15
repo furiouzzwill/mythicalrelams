@@ -6,6 +6,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SaveGame.h"
 #include "InputCoreTypes.h"
+#include "Misc/EngineVersionComparison.h"
 #include "RealmIdentity.h"
 #include "RealmPurse.h"
 #include "RealmGameMode.generated.h"
@@ -35,7 +36,11 @@ class MYTHICALREALMS_API ARealmController : public APlayerController
     GENERATED_BODY()
 
 public:
+#if UE_VERSION_NEWER_THAN(5, 8, 0)
+    virtual bool InputKey(const FInputKeyEventArgs& Params) override;
+#else
     virtual bool InputKey(const FInputKeyParams& Params) override;
+#endif
 };
 
 UCLASS()

@@ -10,6 +10,9 @@
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/PlayerInput.h"
 #include "InputCoreTypes.h"
+#if UE_VERSION_NEWER_THAN(5, 8, 0)
+#include "InputKeyEventArgs.h"
+#endif
 #include "Kismet/GameplayStatics.h"
 #include "RealmHUD.h"
 #include "RealmStudio.h"
@@ -678,7 +681,11 @@ void ARealmExplorer::ConfirmDeed()
     SaveProgress();
 }
 
+#if UE_VERSION_NEWER_THAN(5, 8, 0)
+bool ARealmController::InputKey(const FInputKeyEventArgs& Params)
+#else
 bool ARealmController::InputKey(const FInputKeyParams& Params)
+#endif
 {
     auto* Explorer = Cast<ARealmExplorer>(GetPawn());
     // Pass releases through so keys held while opening the panel can clear.
