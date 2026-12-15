@@ -1,0 +1,17 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.5",
+    "Category": "Games",
+    "Description": "Mythical Realms | A four-realm exploration RPG",
+    "Modules": [
+        {
+            "Name": "MythicalRealms",
+            "Type": "Runtime",
+            "LoadingPhase": "Default",
+            "AdditionalDependencies": [ "Engine", "ProceduralMeshComponent" ]
+        }
+    ],
+    "Plugins": [
+        { "Name": "ProceduralMeshComponent", "Enabled": true }
+    ]
+}
