@@ -169,16 +169,16 @@ void ARealmHUD::DrawHUD()
         Label(FString::Printf(TEXT("%d m away"), FMath::RoundToInt32(Range)), Wpx - 153*S, 79*S, 16*S, Brass);
     }
     const int32 Shrine = Explorer->NearbyShrine();
-    DrawRect(Ivory, Mid - 1.5f*S, Hpx*0.5f - 1.5f*S, 3*S, 3*S);
+    const float PromptY = Hpx - 102*S;
     if (HouseIndex != INDEX_NONE)
     {
         const auto& House = Island->Homes[HouseIndex];
         const bool bOwned = HouseIndex == Explorer->HomeIndex;
-        Frame(Mid - 238*S, Hpx*0.73f - 29*S, 476*S, 58*S, bOwned ? Jade : Etching);
-        Label(House.Name, Mid, Hpx*0.73f - 12*S, 20*S, Ivory);
+        Frame(Mid - 238*S, PromptY - 29*S, 476*S, 58*S, bOwned ? Jade : Etching);
+        Label(House.Name, Mid, PromptY - 12*S, 20*S, Ivory);
         const FString Prompt = bOwned ? FString(TEXT("Your home       E   Rest       X   Sell"))
             : FString::Printf(TEXT("%d gold       E   Review deed       Walk in to tour"), House.Price);
-        Label(Prompt, Mid, Hpx*0.73f + 12*S, 17*S, bOwned ? Jade : Brass);
+        Label(Prompt, Mid, PromptY + 12*S, 17*S, bOwned ? Jade : Brass);
     }
     else if (Shrine != INDEX_NONE && !Explorer->HasSeal(Shrine))
     {
@@ -191,16 +191,16 @@ void ARealmHUD::DrawHUD()
         {
             Prompt = Explorer->SealCount() == 4 ? TEXT("[ E ]    Restore the pact") : TEXT("Four realm seals required");
         }
-        Frame(Mid - 190*S, Hpx*0.73f - 19*S, 380*S, 38*S, Etching);
-        Label(Prompt, Mid, Hpx*0.73f, 21*S, Ivory);
+        Frame(Mid - 190*S, PromptY - 19*S, 380*S, 38*S, Etching);
+        Label(Prompt, Mid, PromptY, 21*S, Ivory);
     }
     if (!Explorer->Notice.IsEmpty())
     {
         Label(Explorer->Notice, Mid, 158*S, 25*S, WhiteGold);
     }
-    const FString Controls = TEXT("WASD   Move     Shift   Sprint     Space   Jump     E   Interact     M   Map     V   Villages     R   Return     C   Character");
+    const FString Controls = TEXT("WASD  Move     Mouse  Orbit     Wheel  Zoom     Shift  Sprint     Space  Jump     E  Interact     M  Map     V  Villages     R  Return     C  Character");
     Frame(Mid - 434*S, Hpx - 58*S, 868*S, 33*S, Etching);
-    Label(Controls, Mid, Hpx - 41*S, 16*S, Ivory);
+    Label(Controls, Mid, Hpx - 41*S, 16*S, Ivory, 840*S);
     if (Island->bMissingMaterial)
     {
         Label(TEXT("Open this project in the editor once to build M_Realm."), Mid, Hpx - 92*S, 18*S, Brass);

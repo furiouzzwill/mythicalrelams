@@ -1,6 +1,7 @@
 #include "RealmGameMode.h"
 
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
 #include "Engine/World.h"
@@ -9,11 +10,13 @@
 #include "GameFramework/Controller.h"
 #include "GameFramework/PlayerStart.h"
 #include "GameFramework/PlayerInput.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
 #if UE_VERSION_NEWER_THAN(5, 8, 0)
 #include "InputKeyEventArgs.h"
 #endif
 #include "Kismet/GameplayStatics.h"
+#include "ProceduralMeshComponent.h"
 #include "RealmHUD.h"
 #include "RealmStudio.h"
 #include "RealmWorld.h"
@@ -60,16 +63,41 @@ AActor* ARealmGameMode::ChoosePlayerStart_Implementation(AController* Player)
     return Arrival ? Arrival.Get() : Super::ChoosePlayerStart_Implementation(Player);
 }
 
+void ARealmController::BeginPlay()
+{
+    Super::BeginPlay();
+    if (PlayerCameraManager)
+    {
+        PlayerCameraManager->ViewPitchMin = -65.0f;
+        PlayerCameraManager->ViewPitchMax = 32.0f;
+    }
+}
+
 ARealmExplorer::ARealmExplorer()
 {
     PrimaryActorTick.bCanEverTick = true;
     GetCapsuleComponent()->InitCapsuleSize(37, 92);
-    Eyes = CreateDefaultSubobject<UCameraComponent>(TEXT("Eyes"));
-    Eyes->SetupAttachment(GetCapsuleComponent());
-    Eyes->SetRelativeLocation(FVector(0, 0, 73));
-    Eyes->bUsePawnControlRotation = true;
-    Eyes->SetFieldOfView(90);
-    bUseControllerRotationYaw = true;
+    CreateBody();
+
+    CameraArm = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraArm"));
+    CameraArm->SetupAttachment(GetCapsuleComponent());
+    CameraArm->SetRelativeLocation(FVector(0, 0, 30));
+    CameraArm->TargetArmLength = CameraDistance;
+    CameraArm->SocketOffset = FVector(0, 36, 0);
+    CameraArm->bUsePawnControlRotation = true;
+    CameraArm->bDoCollisionTest = true;
+    CameraArm->ProbeChannel = ECC_Camera;
+    CameraArm->ProbeSize = 14.0f;
+    FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
+    FollowCamera->SetupAttachment(CameraArm, USpringArmComponent::SocketName);
+    FollowCamera->bUsePawnControlRotation = false;
+    FollowCamera->SetFieldOfView(80.0f);
+
+    bUseControllerRotationPitch = false;
+    bUseControllerRotationYaw = false;
+    bUseControllerRotationRoll = false;
+    GetCharacterMovement()->bOrientRotationToMovement = true;
+    GetCharacterMovement()->RotationRate = FRotator(0, 720, 0);
     GetCharacterMovement()->MaxWalkSpeed = 620;
     GetCharacterMovement()->MaxAcceleration = 3700;
     GetCharacterMovement()->JumpZVelocity = 535;
@@ -129,8 +157,7 @@ void ARealmExplorer::BeginPlay()
     }
     if (Hero.IsValid())
     {
-        ApplyHeight();
-        DrawLook(true);
+        EquipHero();
         bResumeJourney = true;
     }
     else
@@ -155,6 +182,7 @@ void ARealmExplorer::SetupPlayerInputComponent(UInputComponent* Input)
     Input->BindAxis("Sidestep", this, &ARealmExplorer::Sidestep);
     Input->BindAxis("LookHorizontal", this, &ARealmExplorer::Pan);
     Input->BindAxis("LookVertical", this, &ARealmExplorer::Tilt);
+    Input->BindAxis("Zoom", this, &ARealmExplorer::Zoom);
     Input->BindAction("EditCharacter", IE_Pressed, this, &ARealmExplorer::OpenCreator);
     Input->BindAction("Leap", IE_Pressed, this, &ARealmExplorer::Leap);
     Input->BindAction("Leap", IE_Released, this, &ACharacter::StopJumping);
@@ -186,7 +214,8 @@ void ARealmExplorer::Stride(float Value)
 {
     if (!HasPanel())
     {
-        AddMovementInput(GetActorForwardVector(), Value);
+        const FRotator Heading(0, GetControlRotation().Yaw, 0);
+        AddMovementInput(Heading.Vector(), Value);
     }
 }
 
@@ -194,12 +223,38 @@ void ARealmExplorer::Sidestep(float Value)
 {
     if (!HasPanel())
     {
-        AddMovementInput(GetActorRightVector(), Value);
+        const FRotator Heading(0, GetControlRotation().Yaw, 0);
+        AddMovementInput(Heading.RotateVector(FVector::RightVector), Value);
     }
 }
 
 void ARealmExplorer::Pan(float Value) { if (!HasPanel()) AddControllerYawInput(Value); }
 void ARealmExplorer::Tilt(float Value) { if (!HasPanel()) AddControllerPitchInput(Value); }
+void ARealmExplorer::Zoom(float Value)
+{
+    if (!HasPanel() && Value != 0)
+    {
+        CameraDistance = FMath::Clamp(CameraDistance - Value * 40.0f, 195.0f, 650.0f);
+    }
+}
+
+void ARealmExplorer::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+    Super::CalcCamera(DeltaTime, OutResult);
+    // The spring arm can retract all the way into the hero in a tight corner.
+    // Use the actual camera position so the body returns as soon as it clears.
+    const double Distance = FVector::Dist(OutResult.Location, CameraArm->GetComponentLocation());
+    const bool bHide = Distance < (bBodyHidden ? 72.0 : 62.0);
+    if (bHide != bBodyHidden)
+    {
+        bBodyHidden = bHide;
+        for (UProceduralMeshComponent* Piece : Body)
+        {
+            Piece->SetHiddenInGame(bHide);
+        }
+    }
+}
+
 void ARealmExplorer::Leap() { if (!HasPanel()) Jump(); }
 void ARealmExplorer::Run() { if (!bShowCreator) { bSprinting = true; RefreshSpeed(); } }
 void ARealmExplorer::Walk() { bSprinting = false; RefreshSpeed(); }
@@ -267,6 +322,8 @@ void ARealmExplorer::Tick(float DeltaSeconds)
         bResumeJourney = false;
         StartJourney();
     }
+    CameraArm->TargetArmLength = FMath::FInterpTo(CameraArm->TargetArmLength, CameraDistance, DeltaSeconds, 12.0f);
+    AnimateBody(DeltaSeconds);
     if (RestedSeconds > 0)
     {
         RestedSeconds = FMath::Max(0.0f, RestedSeconds - DeltaSeconds);
@@ -325,9 +382,10 @@ bool ARealmExplorer::Relocate(const FVector& Destination, const FRotator& Facing
     }
     if (Controller)
     {
-        Controller->SetControlRotation(Facing);
+        Controller->SetControlRotation(FRotator(-12, Facing.Yaw, 0));
     }
     GetCharacterMovement()->StopMovementImmediately();
+    StepPhase = MoveAmount = SprintAmount = AirAmount = 0;
     return true;
 }
 
@@ -961,8 +1019,7 @@ void ARealmExplorer::AcceptCharacter()
     Hero = Draft;
     bShowCreator = false;
     GetCharacterMovement()->SetMovementMode(MOVE_Walking);
-    ApplyHeight();
-    DrawLook(true);
+    EquipHero();
     if (bFirst)
     {
         StartJourney();
@@ -972,12 +1029,6 @@ void ARealmExplorer::AcceptCharacter()
         Announce(TEXT("Character updated   /   ") + Hero.Name);
     }
     SaveProgress();
-}
-
-void ARealmExplorer::ApplyHeight()
-{
-    const double Height = FRealmIdentityRules::EyeHeightCm(Hero.Origin);
-    Eyes->SetRelativeLocation(FVector(0, 0, Height - GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()));
 }
 
 void ARealmExplorer::StartJourney()

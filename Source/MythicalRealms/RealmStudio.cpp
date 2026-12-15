@@ -9,6 +9,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
+#include "RealmRig.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
@@ -191,6 +192,26 @@ bool ARealmStudio::LoadWardrobe()
         {
             return false;
         }
+        // Half-open vertex ranges in the original garment. Unassigned vertices
+        // stay with the torso, including the hair, head and all accessories.
+        const TSharedPtr<FJsonObject>* Rig = nullptr;
+        if (Row->TryGetObjectField(TEXT("rig"), Rig))
+        {
+            for (int32 Joint = 1; Joint < RealmRig::Count; ++Joint)
+            {
+                const TArray<TSharedPtr<FJsonValue>>* Range = nullptr;
+                if ((*Rig)->TryGetArrayField(RealmRig::Names[Joint], Range))
+                {
+                    int32 First, End;
+                    if (Range->Num() != 2 || !(*Range)[0]->TryGetNumber(First)
+                        || !(*Range)[1]->TryGetNumber(End) || First < 0 || First >= End || End > Part.Vertices)
+                    {
+                        return false;
+                    }
+                    Part.Rig.Add(FRealmPart::FSpan{Joint, First, End});
+                }
+            }
+        }
     }
     return true;
 }
@@ -279,6 +300,84 @@ void ARealmStudio::ApplyLook(int32 Origin, const TArray<int32>& Choices)
         MoveCamera();
         CaptureFrames = 3;
     }
+}
+
+bool ARealmStudio::Dress(const TArray<TObjectPtr<UProceduralMeshComponent>>& Body, FVector& OutScale) const
+{
+    // Only called after loading or accepting a character. Reuse the resolved
+    // portrait geometry and dyes without coupling gameplay to the preview yaw.
+    const FProcMeshSection* Source = Avatar->GetProcMeshSection(0);
+    if (!Source || Body.Num() != RealmRig::Count || !Scales.IsValidIndex(CurrentOrigin))
+    {
+        return false;
+    }
+    const FVector Size = Scales[CurrentOrigin];
+    TArray<int32> JointForVertex;
+    for (const FRealmPart& Part : Parts)
+    {
+        if (FRealmIdentityRules::IncludePart(Part.When.GetData(), CurrentOrigin, CurrentChoices.GetData()))
+        {
+            const int32 Base = JointForVertex.AddZeroed(Part.Vertices);
+            for (const auto& Span : Part.Rig)
+            {
+                for (int32 I = Span.First; I < Span.End; ++I)
+                {
+                    JointForVertex[Base + I] = Span.Joint;
+                }
+            }
+        }
+    }
+    if (JointForVertex.Num() != Source->ProcVertexBuffer.Num())
+    {
+        return false;
+    }
+
+    FVector Pivots[RealmRig::Count];
+    FProcMeshSection Sections[RealmRig::Count];
+    for (int32 J = 0; J < RealmRig::Count; ++J)
+    {
+        Pivots[J] = RealmRig::Pivot(J, Size, CurrentChoices[0] == 1);
+    }
+    TArray<int32> Local;
+    Local.Reserve(JointForVertex.Num());
+    const FVector Turn(-1, -1, 1); // The portrait faces -X. Rotate 180 degrees about Z.
+    for (int32 I = 0; I < JointForVertex.Num(); ++I)
+    {
+        const int32 J = JointForVertex[I];
+        auto& Section = Sections[J];
+        auto V = Source->ProcVertexBuffer[I];
+        V.Position = V.Position * Turn - Pivots[J];
+        V.Normal *= Turn;
+        V.Tangent.TangentX *= Turn;
+        Section.SectionLocalBox += V.Position;
+        Local.Add(Section.ProcVertexBuffer.Add(V));
+    }
+    const auto& Faces = Source->ProcIndexBuffer;
+    for (int32 I = 0; I < Faces.Num(); I += 3)
+    {
+        const int32 J = JointForVertex[Faces[I]];
+        if (JointForVertex[Faces[I+1]] != J || JointForVertex[Faces[I+2]] != J)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Avatar rig splits a triangle across joints"));
+            return false;
+        }
+        for (int32 K = 0; K < 3; ++K)
+        {
+            Sections[J].ProcIndexBuffer.Add(Local[Faces[I+K]]);
+        }
+    }
+    for (int32 J = 0; J < RealmRig::Count; ++J)
+    {
+        const int32 Parent = RealmRig::Parent[J];
+        if (Parent != INDEX_NONE)
+        {
+            Body[J]->SetRelativeLocation(Pivots[J] - Pivots[Parent]);
+        }
+        Body[J]->SetMaterial(0, Avatar->GetMaterial(0));
+        Body[J]->SetProcMeshSection(0, Sections[J]);
+    }
+    OutScale = Size;
+    return true;
 }
 
 void ARealmStudio::BuildSet()

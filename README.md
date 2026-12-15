@@ -1,32 +1,48 @@
-# Mythical Realms for Unreal Engine 5.5
+# Mythical Realms for Unreal Engine 5.9
 
-This C++ project builds a 2,048 × 2,048 m world when you press **Play**. It uses a first-person character, procedural terrain and buildings, dynamic daylight, collision, an atlas, a locally saved exploration quest and 72 walk-in homes across 12 villages. Your ancestry determines your starting city.
+[Download the full third-person UE 5.9 project](https://media.githubusercontent.com/media/furiouzzwill/mythicalrelams/ue59-download/MythicalRealms-UE59-ThirdPerson.zip)
 
-**Build status** — The world data, home approaches and input mappings were checked outside Unreal. Standalone C++ tests cover character validation, eye heights, buying, exchanging, selling and awarding gold. Unreal Engine was unavailable on the build machine. Compilation, Play in Editor and packaging still need an Unreal 5.5 test.
+Use this archive or clone the repository with Git LFS and run `git lfs pull`. GitHub’s standard source ZIP can contain small placeholder files for the world and character meshes.
+
+Explore a 2,048 × 2,048 m world in third person as your custom human, elf or dwarf. The project includes procedural terrain and buildings, dynamic daylight, an atlas, a locally saved exploration quest and 72 walk-in homes across 12 villages.
+
+![Third-person framing at Highcourt](Docs/ThirdPersonPreview.png)
+
+*Offline render of the map and hero geometry at the default camera angle. Lighting and UI will differ in Unreal.*
+
+**Build status** — Standalone tests check the avatar geometry and movement poses. This revision still needs compilation and Play in Editor testing on a machine with Unreal Engine 5.9.
 
 ## First launch on Windows
 
 1. Extract the whole project to a writable local folder. Keep `Content/WorldData`, `Config` and `Source` next to the project file.
-2. Install Unreal Engine 5.5 and Visual Studio 2022 with **Game development with C++**, MSVC v143 and the Windows SDK. The Procedural Mesh Component plugin ships with Unreal and is enabled by this project.
+2. Install Unreal Engine 5.9 and Visual Studio 2022 with **Game development with C++**, MSVC v143 and the Windows SDK. The Procedural Mesh Component plugin ships with Unreal and is enabled by this project.
 3. Right-click `MythicalRealms.uproject` and choose **Generate Visual Studio project files**. Open the solution and build **MythicalRealms** using **Development Editor** and **Win64**. Alternatively, opening the project directly can prompt Unreal to compile the missing modules.
 4. Open `MythicalRealms.uproject` in the editor. Wait for shader compilation on first launch. The project creates the editable material `Content/M_Realm.uasset` at editor startup.
 5. The editor starts on Unreal's empty **Entry** map. Press **Play** with one player in standalone network mode. The game reads `world.bin` and cooks collision synchronously. A pause during world construction is expected. Click inside the viewport for mouse capture.
 
 If the world appears gray, check the Output Log for material errors. A manual replacement is a two-sided, Default Lit material named **M_Realm** at the Content root, with **Vertex Color** RGB feeding **Base Color**. Save the material and restart Play.
 
+## Third-person controls
+
+After character creation, move the mouse to orbit freely. Use **WASD** to move relative to the camera. Your hero turns toward the direction of travel. Use the **mouse wheel** to zoom between 1.95 and 6.5 metres. Hold **Shift** to sprint and press **Space** to jump.
+
+The camera starts behind your right shoulder. A spring arm brings the camera closer near solid walls and furniture. The body hides temporarily if the camera gets too close in a tight corner. Travel and returning home reset the viewing angle while keeping your selected zoom.
+
+To try the camera indoors, press **V**, choose a home and press **Enter**. Walk through the door and orbit near the fireplace. Press **C** to change your appearance, then **Enter** to apply it or **0** to discard the draft.
+
 ## Create your character
 
-Use **Up / Down** to select a row and **Left / Right** to change it. Select an ancestry and preset first. You can then change your build, face shape, skin, eyes, hair, facial hair, face paint and outfit dye independently. **A / D** rotate the 3D model and **Z** switches between face and full body. **R** randomizes and **X** resets the preset. Your saved headshot appears in the gameplay HUD. This preview uses a static model and gameplay remains first-person.
+Use **Up / Down** to select a row and **Left / Right** to change it. Select an ancestry and preset first. You can then change your build, face shape, skin, eyes, hair, facial hair, face paint and outfit dye independently. **A / D** rotate the 3D model and **Z** switches between face and full body. **R** randomizes and **X** resets the preset. Your saved headshot appears in the gameplay HUD. The same model, build, hairstyle, accessories and colors appear on your character in the world.
 
-| Ancestry | Homeland | Starting city | Eye height |
+| Ancestry | Homeland | Starting city | Camera pivot above feet |
 |---|---|---|---|
-| Human | Valoria | Highcourt | 1.76 m |
-| Elf | Lethwyn | Elderbough | 1.86 m |
-| Dwarf | Khar Dun | Frosthold | 1.36 m |
+| Human | Valoria | Highcourt | 1.22 m |
+| Elf | Lethwyn | Elderbough | 1.28 m |
+| Dwarf | Khar Dun | Frosthold | 1.01 m |
 
 Press **N** to edit your name and type to replace the suggested name, or press **Tab** for another suggestion. Names take 2 to 20 characters. Use A–Z with single spaces, apostrophes or hyphens between letters. **Backspace** removes a character and **Delete** clears the name. Press **Enter** to accept your name and **Enter** again to save and begin.
 
-During play, **C** opens the editor. Press **Enter** to apply changes, or **0** to discard them. Editing your character keeps you in place. A new ancestry changes your eye height immediately and your starting city for future sessions. Your owned home takes priority as your starting point. Your deed, gold, previous seal rewards and quest progress carry over. Older saves prompt you to create an identity once before play.
+During play, **C** opens the editor. Press **Enter** to apply changes, or **0** to discard them. Editing your character keeps you in place. Changing ancestry adjusts the camera immediately and sets your starting city for future sessions. Your owned home takes priority as your starting point. Your deed, gold, previous seal rewards and quest progress carry over. Older saves prompt you to create an identity once before play.
 
 **Veyrath is enemy territory.** You can visit Blackspire, buy a home there and attune the enemy realm’s shrine. The Fallen are excluded from character creation. The setting has no combat encounters in this prototype.
 
@@ -54,7 +70,8 @@ Press **1** to reach the Highcourt approach and walk north until you are within 
 
 | Key | Action |
 |---|---|
-| WASD and mouse | Move and look |
+| WASD | Move relative to the camera |
+| Mouse and scroll wheel | Orbit and zoom |
 | C | Edit your character |
 | Shift and Space | Hold to sprint and tap to jump |
 | E | Attune a shrine, review a deed or rest at home |
@@ -90,9 +107,10 @@ Preview components are transient. Rebuild the preview after reopening an editor 
 | `Content/WorldData/places.json` | Shrines, roads, town footprints, villages and permanent property IDs |
 | `Content/WorldData/terrain.png` | North-up survey image for the in-game atlas |
 | `Content/WorldData/Avatar` | Shared modular 3D meshes, palettes, presets and feature rules |
-| `Source/MythicalRealms/RealmStudio.cpp` | Assembles the preview model and captures the character portrait |
+| `Source/MythicalRealms/RealmStudio.cpp` | Assembles the portrait and copies the chosen appearance onto the player |
+| `Source/MythicalRealms/RealmRig.cpp` and `RealmGait.h` | Animate the limbs, coat and cloak using movement speed and jumping state |
 | `Content/WorldData/Heroes` | Nine portraits and the character creation backdrop |
-| `Source/MythicalRealms/RealmIdentity.h` | Playable ancestry and portrait ranges, name validation and camera heights |
+| `Source/MythicalRealms/RealmIdentity.h` | Playable ancestry and portrait ranges, name validation |
 | `Source/MythicalRealms/RealmWorld.cpp` | Geometry reader, collision, sky and daylight |
 | `Source/MythicalRealms/RealmGameMode.cpp` | Spawn, movement, travel, housing, rest and local persistence |
 | `Source/MythicalRealms/RealmHUD.cpp` | Character creator, compass, atlas, town plans, village directory and deed review |
@@ -103,6 +121,12 @@ World data stores metres with east, south and elevation as its axes. The loader 
 
 Open the editor once before packaging and verify the generated material is saved. Packaging settings stage the raw WorldData folder through Unreal's file system and cook the project Content folder. The binary is read directly at play time. No third-party art packs, Python plugins or network services are required.
 
+## Avatar tests
+
+Run `python Tests/validate_avatar_rig.py` to validate all geometry combinations and joint boundaries. Compile and run `Tests/gait_test.cpp` with a C++17 compiler to check the stride and jump poses. These tests run outside Unreal.
+
+In `Avatar/parts.json`, the optional `rig` field maps each joint name to a local vertex range. The first index is inclusive and the last is exclusive. Unassigned vertices follow the torso. Keep each triangle within one joint when editing the outfit.
+
 ## Scope
 
-This is a single-player exploration prototype with stylized vertex-colored scenery, exterior city layouts and furnished village homes. It uses runtime procedural meshes in one loaded world. It does not include a prebuilt level asset, World Partition streaming, interiors for every city building, animated player body models, combat, NPC economies or multiplayer servers. A production MMO will require those systems and profiling on its intended hardware.
+This is a single-player exploration prototype with stylized vertex-colored scenery, exterior city layouts and furnished village homes. It uses runtime procedural meshes in one loaded world. It does not include a prebuilt level asset, World Partition streaming, interiors for every city building, combat, NPC economies or multiplayer servers. A production MMO will require those systems and profiling on its intended hardware.

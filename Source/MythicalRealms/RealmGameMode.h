@@ -15,6 +15,8 @@ class ARealmWorld;
 class ARealmStudio;
 class APlayerStart;
 class UCameraComponent;
+class UProceduralMeshComponent;
+class USpringArmComponent;
 
 struct FRealmHero
 {
@@ -36,6 +38,7 @@ class MYTHICALREALMS_API ARealmController : public APlayerController
     GENERATED_BODY()
 
 public:
+    virtual void BeginPlay() override;
 #if UE_VERSION_NEWER_THAN(5, 8, 0)
     virtual bool InputKey(const FInputKeyEventArgs& Params) override;
 #else
@@ -103,6 +106,7 @@ public:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void Tick(float DeltaSeconds) override;
+    virtual void CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult) override;
     virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
 
     ARealmWorld* Map() const;
@@ -146,7 +150,9 @@ private:
     void UsePreset();
     void GenerateName();
     void AcceptCharacter();
-    void ApplyHeight();
+    void CreateBody();
+    void EquipHero();
+    void AnimateBody(float DeltaSeconds);
     void StartJourney();
     bool HasPanel() const { return bShowCreator || bShowAtlas || bShowVillageBook || PendingHouse != INDEX_NONE; }
     void ClosePanels();
@@ -171,6 +177,7 @@ private:
     void Sidestep(float Value);
     void Pan(float Value);
     void Tilt(float Value);
+    void Zoom(float Value);
     void Run();
     void Walk();
     void ToggleAtlas();
@@ -196,5 +203,23 @@ private:
     bool bGeneratedName = false;
 
     UPROPERTY(VisibleAnywhere, Category="Mythical Realms")
-    TObjectPtr<UCameraComponent> Eyes;
+    TObjectPtr<USpringArmComponent> CameraArm;
+
+    UPROPERTY(VisibleAnywhere, Category="Mythical Realms")
+    TObjectPtr<UCameraComponent> FollowCamera;
+
+    UPROPERTY(VisibleAnywhere, Category="Mythical Realms")
+    TArray<TObjectPtr<UProceduralMeshComponent>> Body;
+
+    FVector BodyScale = FVector::OneVector;
+    TArray<FVector> CoatRest;
+    TArray<FVector> CoatPose;
+    bool bCoatMoving = false;
+    float CameraDistance = 380.0f;
+    float StepPhase = 0;
+    float MoveAmount = 0;
+    float SprintAmount = 0;
+    float AirAmount = 0;
+    bool bBodyReady = false;
+    bool bBodyHidden = false;
 };
